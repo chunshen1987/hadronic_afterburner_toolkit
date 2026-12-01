@@ -56,6 +56,7 @@ rap_max = 0.5                 # maximum value of rapidity integration
 
 rap_type = 1                  # 0: for pseudo-rapidity; 1: for rapidity
 rapidity_distribution = 1     # 1: output particle rapidity distribution 
+output_rapidity_covariance = 0 # 1: output dN/dy and dN/deta bin-count covariance matrices
 n_rap = 141                   # numpber of points in rapidity distr.
 rapidity_dis_min = -7.00      # minimum value of particle rapidity 
                               # distribution

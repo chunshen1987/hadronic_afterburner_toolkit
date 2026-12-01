@@ -203,6 +203,9 @@ singleParticleSpectra::singleParticleSpectra(
         throw std::invalid_argument("Invalid integrated rapidity acceptance");
     }
     rapidity_distribution_flag = paraRdr.getVal("rapidity_distribution");
+    covariance_output_.enabled =
+        rapidity_distribution_flag == 1
+        && paraRdr.getVal("output_rapidity_covariance", 0) == 1;
     if (rapidity_distribution_flag == 1 || flag_correlation == 1) {
         vn_rapidity_dis_pT_min = paraRdr.getVal("vn_rapidity_dis_pT_min");
         vn_rapidity_dis_pT_max = paraRdr.getVal("vn_rapidity_dis_pT_max");
@@ -227,7 +230,9 @@ singleParticleSpectra::singleParticleSpectra(
         rapidity_array = vector<double>(N_rap, 0.);
         dNdy_array = vector<double>(N_rap, 0.);
         dETdy_array = vector<double>(N_rap, 0.);
-        dNdy_covMatrix = vector<double>(N_rap * N_rap, 0.);  // N_rap x N_rap
+        if (covariance_output_.enabled) {
+            dNdy_covMatrix.resize(N_rap * N_rap, 0.);
+        }
         reconstructed_count_rap_ = vector<double>(N_rap, 0.);
         for (int i = 0; i < N_rap; i++)
             rapidity_array[i] = rapidity_dis_min + i * drap;
@@ -644,10 +649,12 @@ void singleParticleSpectra::plan_outputs(
     claim(
         rapidity_output_, "_density" + coordinate + reference_pt.str(),
         rapidity_grid.str(), rapidity_grid.str());
-    // The count covariance has no reference pT or integrated rapidity cut.
-    claim(
-        covariance_output_, "_covariance" + coordinate, rapidity_grid.str(),
-        rapidity_grid.str());
+    if (covariance_output_.enabled) {
+        // The count covariance has no reference pT or integrated rapidity cut.
+        claim(
+            covariance_output_, "_covariance" + coordinate, rapidity_grid.str(),
+            rapidity_grid.str());
+    }
     if (rapidityPTDistributionFlag_ == 1) {
         const auto grid = rapidity_grid.str() + pt_grid.str();
         claim(rapidity_pt_output_, "_rapidity_pt" + coordinate, grid, grid);
