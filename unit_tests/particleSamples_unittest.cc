@@ -663,6 +663,44 @@ TEST(particleSamples, BinaryReaderMapsFieldsAndKeepsEmptyEvents) {
     EXPECT_NEAR(second.phi_p, -2.0, 1e-6);
 }
 
+TEST(particleSamples, BinaryReaderAcceptsElectronsAndPositrons) {
+    // SMASH events can contain e- (PDG 11) and e+ (PDG -11). They must pass
+    // through both decay tables unchanged, as stable charged particles.
+    using test_fixtures::track_from_rapidity;
+    const string path = "test_binary_reader_electrons";
+    const double mass = 0.000511;
+    test_fixtures::write_binary_events(
+        path, {{track_from_rapidity(11, mass, 0.5, 0.2, 1.0),
+                track_from_rapidity(-11, mass, 0.7, -0.3, -2.0),
+                track_from_rapidity(211, 0.138, 0.4, 0.1, 0.5)}});
+
+    for (int weak_flag : {0, 1}) {
+        ParameterReader params;
+        params.readFromFile("parameters.dat");
+        params.setVal("read_in_mode", 9);
+        params.setVal("read_in_real_mixed_events", 0);
+        params.setVal("resonance_feed_down_flag", 1);
+        params.setVal("resonance_weak_feed_down_flag", weak_flag);
+        params.setVal("select_resonances_flag", 0);
+        params.setVal("particle_monval", 99999);  // keep every track
+        particleSamples samples(
+            params, path, std::make_shared<RandomUtil::Random>(1));
+        ASSERT_NO_THROW(samples.read_in_particle_samples_and_filter());
+
+        ASSERT_EQ(samples.get_number_of_events(), 1);
+        ASSERT_EQ(samples.get_number_of_particles(0), 3);
+        const int expected[] = {11, -11, 211};
+        for (int i = 0; i < 3; i++) {
+            EXPECT_EQ(samples.get_particle(0, i).monval, expected[i]);
+        }
+        EXPECT_NEAR(samples.get_particle(0, 0).pT, 0.5, 1e-6);
+        EXPECT_NEAR(samples.get_particle(0, 1).pT, 0.7, 1e-6);
+        EXPECT_EQ(samples.get_particle(0, 0).baryon, 0);
+        EXPECT_EQ(samples.decide_to_pick_charge(11), -1);
+        EXPECT_EQ(samples.decide_to_pick_charge(-11), 1);
+    }
+}
+
 TEST(particleSamples, AggregateSelectorsFollowQuantumNumbers) {
     // Quantum numbers come from EOS/pdg.dat (UrQMD table): K+ has S = +1,
     // Lambda S = -1, Xi- S = -2.
