@@ -663,15 +663,19 @@ TEST(particleSamples, BinaryReaderMapsFieldsAndKeepsEmptyEvents) {
     EXPECT_NEAR(second.phi_p, -2.0, 1e-6);
 }
 
-TEST(particleSamples, BinaryReaderAcceptsElectronsAndPositrons) {
-    // SMASH events can contain e- (PDG 11) and e+ (PDG -11). They must pass
-    // through both decay tables unchanged, as stable charged particles.
+TEST(particleSamples, BinaryReaderAcceptsChargedLeptons) {
+    // SMASH events can contain e-/e+ (PDG 11/-11) and mu-/mu+ (PDG 13/-13).
+    // They must pass through both decay tables unchanged, as stable charged
+    // particles.
     using test_fixtures::track_from_rapidity;
-    const string path = "test_binary_reader_electrons";
-    const double mass = 0.000511;
+    const string path = "test_binary_reader_leptons";
+    const double m_e = 0.000511;
+    const double m_mu = 0.105658;
     test_fixtures::write_binary_events(
-        path, {{track_from_rapidity(11, mass, 0.5, 0.2, 1.0),
-                track_from_rapidity(-11, mass, 0.7, -0.3, -2.0),
+        path, {{track_from_rapidity(11, m_e, 0.5, 0.2, 1.0),
+                track_from_rapidity(-11, m_e, 0.7, -0.3, -2.0),
+                track_from_rapidity(13, m_mu, 0.6, 0.3, 1.5),
+                track_from_rapidity(-13, m_mu, 0.8, -0.1, -1.0),
                 track_from_rapidity(211, 0.138, 0.4, 0.1, 0.5)}});
 
     for (int weak_flag : {0, 1}) {
@@ -688,16 +692,21 @@ TEST(particleSamples, BinaryReaderAcceptsElectronsAndPositrons) {
         ASSERT_NO_THROW(samples.read_in_particle_samples_and_filter());
 
         ASSERT_EQ(samples.get_number_of_events(), 1);
-        ASSERT_EQ(samples.get_number_of_particles(0), 3);
-        const int expected[] = {11, -11, 211};
-        for (int i = 0; i < 3; i++) {
+        ASSERT_EQ(samples.get_number_of_particles(0), 5);
+        const int expected[] = {11, -11, 13, -13, 211};
+        for (int i = 0; i < 5; i++) {
             EXPECT_EQ(samples.get_particle(0, i).monval, expected[i]);
         }
         EXPECT_NEAR(samples.get_particle(0, 0).pT, 0.5, 1e-6);
         EXPECT_NEAR(samples.get_particle(0, 1).pT, 0.7, 1e-6);
+        EXPECT_NEAR(samples.get_particle(0, 2).pT, 0.6, 1e-6);
+        EXPECT_NEAR(samples.get_particle(0, 3).pT, 0.8, 1e-6);
         EXPECT_EQ(samples.get_particle(0, 0).baryon, 0);
+        EXPECT_EQ(samples.get_particle(0, 2).baryon, 0);
         EXPECT_EQ(samples.decide_to_pick_charge(11), -1);
         EXPECT_EQ(samples.decide_to_pick_charge(-11), 1);
+        EXPECT_EQ(samples.decide_to_pick_charge(13), -1);
+        EXPECT_EQ(samples.decide_to_pick_charge(-13), 1);
     }
 }
 
